@@ -23,10 +23,20 @@ def apply(app_bundle, params):
     for line in res.stdout.splitlines():
         dep = line.strip().split()[0] if line.strip() else ""
         dep_base = os.path.basename(dep)
-        if dep_base in targets or any(dep.endswith(t) for t in targets):
+        # A profile can require an exact load command and a file beside the executable.
+        exact = dep in targets and dep == "@executable_path/" + dep_base
+        if exact or any(not t.startswith("@executable_path/") and dep.endswith(t) for t in targets):
             logging.info("[*] Stripping injected dylib: %s", dep)
             subprocess.run(["install_name_tool", "-change", dep, "/usr/lib/libSystem.B.dylib", main_bin], capture_output=True, check=True)
 
+            if exact:
+                linked = os.path.join(app_bundle, dep_base)
+                if os.path.isfile(linked):
+                    os.remove(linked)
+
+    targets = [t for t in targets if not t.startswith("@executable_path/")]
+    if not targets:
+        return
     for root, _, files in os.walk(app_bundle):
         for f in files:
             if f in targets:
