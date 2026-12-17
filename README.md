@@ -115,6 +115,17 @@ By default, converted apps store `Documents`, `Library/Caches`, and downloaded a
 
 Per-app fixes live in `recipes/<bundle_id>.ini` (see [COMPATIBILITY.md](COMPATIBILITY.md) for tested titles). Modules in `engine/modules/` handle window sizing (`mod_window`), virtual gamepad (`virtual_gamepad`), keyboard-to-touch (`keyboard_touch`), portable data containers (`portable_home`), and legacy iOS API stubs.
 
+### Optional compatibility settings
+
+Enable modules under `[shims]` and configure each in its own section. The [Bedrock recipe](recipes/com.mojang.minecraftpe.hynis@26.70.ini) shows how. Keep native input when available.
+
+- `mod_window` protects managed title bars by default except in full screen or with `hide_titlebar`. For free resizing enable `resizable` and `hook_screen`, omitting `aspect` and `screen`.
+- `mod_viewport` requires the UIKit controller’s Objective-C name in `controller`. Use `sorted_edges` only if integer `width` and `height` return scaled long and short edges. For opaque surfaces, `black_background` colors the view and window after layout.
+- `quiet_key_repeat` suppresses repeated unhandled AppKit key-down alerts after normal input handling. The first alert remains.
+- `mouse_scroll_axis` copies Y to zero X on GameController cursors aliased Scroll. Enable only for X-only consumers. This also affects gameplay.
+- `core_keychain` stores items in memory. Use `public_key_refs` for tagged RSA public key imports requesting persistent references and subsequent SecKey lookup, `report_missing_delete` for loops awaiting `errSecItemNotFound`, and `session_ec_keys` for tagged permanent EC requests via `SecKeyGeneratePair` that can tolerate key loss on exit.
+- `mod_window_close.immediate_exit` can lose unsaved work. Use only for teardown hangs. Configure `strip_dylibs` with the specific conflicting library for each app.
+
 ---
 
 ## License
