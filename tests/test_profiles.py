@@ -1,5 +1,7 @@
 """Exercise automatic selection without distributing an IPA."""
+import plistlib
 import sys
+import zipfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -39,6 +41,25 @@ class Profiles(unittest.TestCase):
             selected = patch_app.select_recipe(explicit, self.app, self.app, self.main)
             self.assertEqual(patch_app.load_recipe(selected)["mod_window"], "false" if explicit else "true")
         self.assertIsNotNone(explicit)
+
+    @patch("patch_app.insert_dylib")
+    @patch("patch_app.subprocess.run")
+    def test_output_names(self, run, insert):
+        run.return_value.stdout = "arm64"
+        ipa = self.app.parent / "input.ipa"
+        for display, name, expected in (("My Game", "Short", "My Game"),
+                                        ("My Game", "Short", "My Game 2"),
+                                        ("", "Short", "Short"),
+                                        ("../escape", "", "Internal")):
+            info = dict(CFBundleDisplayName=display, CFBundleName=name, CFBundleExecutable="Player")
+            with zipfile.ZipFile(ipa, "w") as archive:
+                archive.writestr("Payload/Internal.app/Info.plist", plistlib.dumps(info))
+                archive.writestr("Payload/Internal.app/Player", DEVICES)
+            output = Path(patch_app.patch_app(str(ipa)))
+            self.assertEqual(output, ipa.parent / (expected + ".app"))
+            result = plistlib.loads((output / "Info.plist").read_bytes())
+            for key, value in info.items():
+                self.assertEqual(result[key], value)
 
     def test_native_input_only(self):
         self.assertEqual(patch_app.load_recipe(self.select()), {"quiet_key_repeat": "true"})

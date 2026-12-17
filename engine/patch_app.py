@@ -248,9 +248,14 @@ def patch_app(target, output_dir=None):
 
         if temp_dir:
             out_dir = output_dir or os.path.dirname(os.path.abspath(target))
-            clean_name = f"{app_title}.app" if app_title else os.path.basename(app_bundle)
+            # Use display metadata for the filename without rewriting the signed plist.
+            clean_name = os.path.basename(app_bundle)
+            for title in (app_title, plist.get("CFBundleDisplayName"), plist.get("CFBundleName")):
+                if isinstance(title, str) and title.strip() and "/" not in title and "\0" not in title:
+                    clean_name = f"{title.strip()}.app"
+                    break
             dest = os.path.join(out_dir, clean_name)
-            if automatic:
+            if automatic or not app_title or clean_name != f"{app_title}.app":
                 number = 2
                 while os.path.lexists(dest):
                     dest = os.path.join(out_dir, f"{clean_name[:-4]} {number}.app")

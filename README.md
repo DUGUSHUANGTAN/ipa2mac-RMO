@@ -117,7 +117,7 @@ Per-app fixes live in `recipes/<bundle_id>.ini` (see [COMPATIBILITY.md](COMPATIB
 
 ### Automatic compatibility profiles
 
-An explicit version, bundle or alias recipe takes precedence. If there is no recipe or only an empty generated draft, the converter checks [shared profiles](recipes/profiles/) against the app's contents. Renaming an IPA or changing its bundle ID or version does not change these checks. Automatic profiles preserve the embedded app name and use a numbered output if the destination already exists.
+An explicit version, bundle or alias recipe takes precedence. If there is no recipe or only an empty generated draft, the converter checks [shared profiles](recipes/profiles/) against the app's contents. Renaming an IPA or changing its bundle ID or version does not change these checks. Output names use the recipe title, then `CFBundleDisplayName`, then `CFBundleName`, falling back to the original bundle directory. Automatic profiles number duplicate outputs.
 
 The [native input profile](recipes/profiles/native-input.ini) detects references to both GCKeyboard and GCMouse and suppresses repeat alerts. The [Minecraft Bedrock Edition profile](recipes/profiles/bedrock.ini) requires a controller name and two resource manifests before applying its additional workarounds.
 
