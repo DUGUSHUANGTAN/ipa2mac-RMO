@@ -128,7 +128,7 @@ To support another app family, put an INI file in `recipes/profiles/`. Under `[m
 Enable modules under `[shims]` and configure each in its own section.
 
 - `mod_window` protects managed title bars by default except in full screen or with `hide_titlebar`. For free resizing enable `resizable` and `hook_screen`, omitting `aspect` and `screen`.
-- `mod_viewport` requires the UIKit controller’s Objective-C name in `controller`. Use `sorted_edges` only if integer `width` and `height` return scaled long and short edges. For opaque surfaces, `black_background` colors the view and window after layout.
+- `mod_viewport` requires the UIKit controller’s Objective-C name in `controller`. Use `sorted_edges` only if integer `width` and `height` return scaled long and short edges. If those dimensions have a stale aspect ratio, the module uses the view bounds and its content scale. Matching render scales are preserved. Avoid this option for intentionally letterboxed content. For opaque surfaces, `black_background` colors the view and window after layout.
 - `quiet_key_repeat` suppresses repeated unhandled AppKit key-down alerts after normal input handling. The first alert remains.
 - `mouse_scroll_axis` copies Y to zero X on GameController cursors aliased Scroll. Enable only for X-only consumers. This also affects gameplay.
 - `core_keychain` stores items in memory. Use `public_key_refs` for tagged RSA public key imports requesting persistent references and subsequent SecKey lookup, `report_missing_delete` for loops awaiting `errSecItemNotFound`, and `session_ec_keys` for tagged permanent EC requests via `SecKeyGeneratePair` that can tolerate key loss on exit.

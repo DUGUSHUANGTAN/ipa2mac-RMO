@@ -13,16 +13,30 @@ static id viewportGet(id object, SEL selector) {
 
 #if MOD_VIEWPORT_SORTED_EDGES
 // Some engines report the long edge as width even for portrait windows.
-// Reorder the original scaled values without guessing the render scale.
+// Preserve the engine scale whenever the reported aspect matches the view.
 static int (*longEdge)(id, SEL), (*shortEdge)(id, SEL);
 
 static int dimension(id controller, SEL selector) {
     id view = viewportGet(controller, @selector(view));
     CGRect bounds = ((CGRect (*)(id, SEL))objc_msgSend)(view, @selector(bounds));
     BOOL landscape = bounds.size.width >= bounds.size.height;
-    if ((selector == @selector(width)) == landscape)
-        return longEdge(controller, @selector(width));
-    return shortEdge(controller, @selector(height));
+    int major = longEdge(controller, @selector(width));
+    int minor = shortEdge(controller, @selector(height));
+    int width = landscape ? major : minor;
+    int height = landscape ? minor : major;
+    CGSize size = bounds.size;
+    // Before the host window exists the engine may cache a fallback screen.
+    // Allow one pixel of rounding. Never resize a Metal attachment directly.
+    if (size.width > 0 && size.height > 0 && width > 0 && height > 0 &&
+        fabs(width * size.height - height * size.width) > size.width + size.height &&
+        [view respondsToSelector:@selector(contentScaleFactor)]) {
+        CGFloat scale = ((CGFloat (*)(id, SEL))objc_msgSend)(view, @selector(contentScaleFactor));
+        if (scale > 0 && MAX(size.width, size.height) * scale <= INT_MAX) {
+            width = MAX(1, round(size.width * scale));
+            height = MAX(1, round(size.height * scale));
+        }
+    }
+    return selector == @selector(width) ? width : height;
 }
 
 static void installSortedEdges(Class cls) {
