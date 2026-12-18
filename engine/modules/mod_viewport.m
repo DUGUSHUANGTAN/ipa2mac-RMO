@@ -52,16 +52,64 @@ static void installSortedEdges(Class cls) {
 }
 #endif
 
-#if MOD_VIEWPORT_BLACK_BACKGROUND
+#ifdef MOD_VIEWPORT_REFRESH_METHOD
+// Only opt in for a repeatable BOOL method that updates renderer-owned buffers.
+static BOOL (*refreshSurface)(id, SEL);
+static SEL refreshSelector;
+static char refreshState, lastRefreshSize;
+
+static void scheduleRefresh(id controller) {
+    if (!objc_getAssociatedObject(controller, &refreshState)) return;
+    id view = viewportGet(controller, @selector(view));
+    CGSize size = ((CGRect (*)(id, SEL))objc_msgSend)(view, @selector(bounds)).size;
+    if (size.width <= 0 || size.height <= 0) return;
+    NSValue *ticket = [NSValue valueWithSize:size];
+    // A renderer may schedule a second layout after the callback returns.
+    if ([ticket isEqual:objc_getAssociatedObject(controller, &lastRefreshSize)]) return;
+    objc_setAssociatedObject(controller, &lastRefreshSize, nil, OBJC_ASSOCIATION_ASSIGN);
+    objc_setAssociatedObject(controller, &refreshState, ticket, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 150 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+        if (objc_getAssociatedObject(controller, &refreshState) != ticket ||
+            !viewportGet(view, @selector(window)) || viewportGet(controller, @selector(view)) != view)
+            return;
+        id layer = viewportGet(view, @selector(layer));
+        if (![layer respondsToSelector:@selector(drawableSize)]) return;
+        CGSize pixels = ((CGSize (*)(id, SEL))objc_msgSend)(layer, @selector(drawableSize));
+        if (pixels.width <= 0 || pixels.height <= 0 ||
+            fabs(pixels.width * size.height - pixels.height * size.width) <= size.width + size.height)
+            return;
+        // Ignore synchronous layout from the refresh itself.
+        objc_setAssociatedObject(controller, &refreshState, nil, OBJC_ASSOCIATION_ASSIGN);
+        objc_setAssociatedObject(controller, &lastRefreshSize, ticket, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        BOOL ok = refreshSurface(controller, refreshSelector);
+        if (ok) objc_setAssociatedObject(controller, &refreshState, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    });
+}
+
+static BOOL observeRefresh(id controller, SEL selector) {
+    BOOL ok = refreshSurface(controller, selector);
+    objc_setAssociatedObject(controller, &refreshState, ok ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(controller, &lastRefreshSize, nil, OBJC_ASSOCIATION_ASSIGN);
+    if (ok) scheduleRefresh(controller);
+    return ok;
+}
+#endif
+
+#if MOD_VIEWPORT_BLACK_BACKGROUND || defined(MOD_VIEWPORT_REFRESH_METHOD)
 static void (*layout)(id, SEL);
 
 static void layoutWindow(id controller, SEL selector) {
     layout(controller, selector);
+#ifdef MOD_VIEWPORT_REFRESH_METHOD
+    scheduleRefresh(controller);
+#endif
+#if MOD_VIEWPORT_BLACK_BACKGROUND
     id view = viewportGet(controller, @selector(view));
     id black = viewportGet(objc_getClass("UIColor"), @selector(blackColor));
     // Cover gaps during live resizing or when Metal cannot match the aspect.
     [(id<ViewportSurface>)view setBackgroundColor:black];
     [(id<ViewportSurface>)viewportGet(view, @selector(window)) setBackgroundColor:black];
+#endif
 }
 #endif
 
@@ -72,10 +120,19 @@ static void init_viewport(void) {
 #if MOD_VIEWPORT_SORTED_EDGES
     installSortedEdges(cls);
 #endif
-#if MOD_VIEWPORT_BLACK_BACKGROUND
+#if MOD_VIEWPORT_BLACK_BACKGROUND || defined(MOD_VIEWPORT_REFRESH_METHOD)
     SEL sel = @selector(viewDidLayoutSubviews);
     Method m = class_getInstanceMethod(cls, sel);
     if (!m || method_getTypeEncoding(m)[0] != @encode(void)[0]) return;
+#ifdef MOD_VIEWPORT_REFRESH_METHOD
+    refreshSelector = sel_registerName(MOD_VIEWPORT_REFRESH_METHOD);
+    Method refresh = class_getInstanceMethod(cls, refreshSelector);
+    if (refresh && method_getNumberOfArguments(refresh) == 2 &&
+        method_getTypeEncoding(refresh)[0] == @encode(BOOL)[0]) {
+        refreshSurface = (void *)method_getImplementation(refresh);
+        class_replaceMethod(cls, refreshSelector, (IMP)observeRefresh, method_getTypeEncoding(refresh));
+    }
+#endif
     layout = (void *)method_getImplementation(m);
     class_replaceMethod(cls, sel, (IMP)layoutWindow, method_getTypeEncoding(m));
 #endif

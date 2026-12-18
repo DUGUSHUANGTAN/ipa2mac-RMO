@@ -38,6 +38,7 @@ See [shared settings](README.md#automatic-compatibility-profiles).
 - Verified native WASD movement, mouse look, mining, audio and Survival world save/reload. Holding W sounded one alert per press. No virtual controller was added.
 - Verified Settings scrolling with a Xiaoxin M1 5.0 wheel and built-in trackpad.
 - Resized to 680×882, 840×840 and 1480×672 points with black fallback. The Social button stayed visible after resizing and full-screen transitions. A 1407×734 window had a 1407×706 Metal view below the title bar.
+- With graphics mode 1 and a custom menu pack, tested automatic viewport refresh after cold launch, rapid resizing and full-screen transitions. Verified 990×592, 720×878, 800×800 and 2056×1290 points at 2× in the main menu. During live resizing the previous frame may remain until layout settles. In-world resizing with this revision remains unverified.
 - Use **Save & Quit** first. Closing a titled window, ⌘W and ⌘Q exit immediately to avoid a teardown hang and can discard unsaved progress. Relaunch and minimize worked.
 - Microsoft sign-in succeeded in an isolated test after removing a conflicting third-party loader and using session EC keys. Restarting may require sign-in again.
 
